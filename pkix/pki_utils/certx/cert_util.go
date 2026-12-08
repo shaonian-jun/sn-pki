@@ -15,9 +15,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bytedance/gopkg/util/logger"
 	"github.com/kang-sir/gmsm/sm2"
 	"github.com/shaonian-jun/sn-pki/pkix/pki_utils/asymmx"
 	"github.com/shaonian-jun/sn-pki/pkix/pki_utils/certbasex"
+	"github.com/shaonian-jun/sn-pki/pkix/pki_utils/constantx"
 	"github.com/shaonian-jun/sn-pki/pkix/pki_utils/encodex"
 	"github.com/shaonian-jun/sn-pki/pkix/pki_utils/p7bx"
 	"github.com/shaonian-jun/sn-pki/pkix/pki_utils/pkcs7x"
@@ -179,6 +181,34 @@ func ParseCertExtInfo(base64Cert string, oid string) (string, error) {
 	return "", fmt.Errorf("证书数据解析失败,扩展项[%s]不存在", oid)
 }
 
+/**
+ * 解析证书扩展信息
+ */
+func ParseCertExtInfoExt(base64Cert string, oid string) (parseRet string, err error) {
+	var certificate *sm2.Certificate
+	if certificate, err = ParseCertificate(base64Cert); err != nil {
+		return "", err
+	}
+	extensions := certificate.Extensions
+	for _, extension := range extensions {
+		id := extension.Id.String()
+		if oid == id {
+			infoBytes := extension.Value
+			if infoBytes[0] == 0x0c {
+				var slice = infoBytes[2:]
+				parseRet = string(slice)
+			} else {
+				parseRet = string(infoBytes)
+			}
+			return parseRet, nil
+		}
+	}
+	paramMap := map[string]interface{}{"oid": oid}
+	errMsg := fmt.Errorf("证书数据解析失败,扩展项[%+v]不存在", paramMap)
+	logger.Error(errMsg)
+	return parseRet, errMsg
+}
+
 // FormatPKCS7 根据 p7b 内容创建 PKCS7 对象。
 func FormatPKCS7(base64P7TrustCert string) (*pkcs7x.PKCS7, error) {
 	p7bCertBytes, err := encodex.Base64Decode(base64P7TrustCert)
@@ -256,4 +286,25 @@ func IsTimeStampCert(certBytes []byte) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+// GetCertSerial 获取证书序列号（十六进制），用于存入 token
+func GetCertSerial(base64Cert string) (string, error) {
+	return ParseCertExtInfo(base64Cert, "")
+}
+
+// GetCertOid 从证书扩展项获取 OID 值（优先 RSA OID，其次 SM2 OID）
+func GetCertOid(base64Cert string) (string, error) {
+	oid, err := ParseCertExtInfoExt(base64Cert, constantx.CertOid)
+	if err == nil && len(oid) > 0 {
+		return strings.Replace(oid, "\f", "", -1), nil
+	}
+	oid, err = ParseCertExtInfoExt(base64Cert, constantx.CertSm2Oid)
+	if err != nil {
+		return "", err
+	}
+	if len(oid) == 0 {
+		return "", fmt.Errorf("证书数据解析失败,扩展项OID为空")
+	}
+	return strings.Replace(oid, "\f", "", -1), nil
 }
