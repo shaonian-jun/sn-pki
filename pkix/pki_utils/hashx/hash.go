@@ -14,6 +14,7 @@ import (
 	"hash"
 	"io"
 
+	"github.com/shaonian-jun/sn-utils/utils/bytex"
 	"github.com/tjfoc/gmsm/sm3"
 )
 
@@ -21,6 +22,13 @@ import (
 func SM3Hash(data []byte) []byte {
 	h := sm3.New()
 	_, _ = h.Write(data) // hash.Hash.Write 约定不返回错误
+	return h.Sum(nil)
+}
+
+// SM3HashWithSalt 带盐计算 data 的 SM3 摘要，返回 32 字节原始摘要。
+func SM3HashWithSalt(data []byte, salt []byte) []byte {
+	h := sm3.New()
+	_, _ = h.Write(bytex.Combine(data, salt)) // hash.Hash.Write 约定不返回错误
 	return h.Sum(nil)
 }
 
