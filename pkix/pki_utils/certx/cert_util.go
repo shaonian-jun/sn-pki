@@ -290,7 +290,11 @@ func IsTimeStampCert(certBytes []byte) (bool, error) {
 
 // GetCertSerial 获取证书序列号（十六进制），用于存入 token
 func GetCertSerial(base64Cert string) (string, error) {
-	return ParseCertExtInfo(base64Cert, "")
+	certificate, err := ParseCertificate(base64Cert)
+	if err != nil {
+		return "", err
+	}
+	return certificate.SerialNumber.Text(16), nil
 }
 
 // GetCertOid 从证书扩展项获取 OID 值（优先 RSA OID，其次 SM2 OID）
