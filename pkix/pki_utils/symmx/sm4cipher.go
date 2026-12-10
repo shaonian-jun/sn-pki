@@ -39,6 +39,17 @@ func SM4Encrypt(keyBytes []byte, plainBytes []byte, mode Mode, iv *[]byte, isPad
 		cipher.NewCBCEncrypter(block, *iv).CryptBlocks(cipherData, dealDataBytes)
 		// CBC 下一块的 IV 等于上一块密文，长度取 block.BlockSize()（SM4 为 16）。
 		*iv = cipherData[len(cipherData)-block.BlockSize():]
+	case CFB:
+		blockMode := cipher.NewCFBEncrypter(block, *iv)
+		blockMode.XORKeyStream(cipherData, dealDataBytes)
+
+	case OFB:
+		stream := cipher.NewOFB(block, *iv)
+		stream.XORKeyStream(cipherData, dealDataBytes)
+
+	case CTR:
+		stream := cipher.NewCTR(block, *iv)
+		stream.XORKeyStream(cipherData, dealDataBytes)
 	default:
 		return nil, fmt.Errorf("SM4Encrypt fail, unsupported mode:[%v]", mode)
 	}
@@ -63,6 +74,15 @@ func SM4Decrypt(keyBytes []byte, cipherBytes []byte, mode Mode, iv *[]byte, isPa
 	case CBC:
 		cipher.NewCBCDecrypter(block, *iv).CryptBlocks(plainDataBytes, cipherBytes)
 		*iv = cipherBytes[len(cipherBytes)-block.BlockSize():]
+	case CFB:
+		blockMode := cipher.NewCFBDecrypter(block, *iv)
+		blockMode.XORKeyStream(plainDataBytes, cipherBytes)
+	case OFB:
+		stream := cipher.NewOFB(block, *iv)
+		stream.XORKeyStream(plainDataBytes, cipherBytes)
+	case CTR:
+		stream := cipher.NewCTR(block, *iv)
+		stream.XORKeyStream(plainDataBytes, cipherBytes)
 	default:
 		return nil, fmt.Errorf("SM4Decrypt fail, unsupported mode:[%v]", mode)
 	}
